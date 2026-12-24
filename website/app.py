@@ -1,5 +1,6 @@
 from flask import Flask, render_template, request, jsonify
 import os
+import re
 import moviepy.editor as mp
 from googletrans import Translator
 import requests
@@ -20,8 +21,13 @@ def index():
 @app.route('/generate_video', methods=['POST'])
 def generate_video():
     try:
-        selected_language = request.form.get('language')
-        transcript = request.form.get('transcript')
+        selected_language = request.form.get('language') or ''
+        transcript = request.form.get('transcript') or ''
+
+        # The language code is used in file paths, so only allow plain codes
+        # like "hi" or "zh-cn" (blocks path traversal such as "../../x").
+        if not re.fullmatch(r'[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})?', selected_language):
+            return jsonify({'error': 'Invalid language code'}), 400
 
         # Translate the transcript to the selected language
         translated_transcript = translate(transcript, selected_language)
@@ -108,4 +114,5 @@ def download_image(image_url, keyword):
         pass
 
 if __name__ == '__main__':
-    app.run(debug=True)
+    # Debug mode exposes the Werkzeug console; only enable it explicitly.
+    app.run(debug=os.environ.get('FLASK_DEBUG') == '1')
